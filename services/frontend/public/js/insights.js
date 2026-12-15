@@ -7,7 +7,7 @@
 //
 // Aus den eigenen Daten wird nur etwas abgeleitet, wenn genug Nächte vorliegen UND der Zusammenhang
 // klar ist. Sonst bleibt es beim Grundwert. Ein Zusammenhang in den Daten ist kein Beweis für eine Ursache.
-import { bedtimeAt, drinksOnDay, levelAt } from './caffeine.js';
+import { bedtimeAt, drinksOnDay, hmFor, levelAt } from './caffeine.js';
 import { minusHours } from './profile.js';
 import { addDays, clamp } from './util.js';
 
@@ -45,9 +45,9 @@ function slope(x, y) {
 }
 
 // Einschlafzeit: gemessen, sonst die übliche Schlafenszeit am Vorabend.
-function bedOf(s, bedtime) {
+function bedOf(s, settings) {
   if (s.bed) return s.bed;
-  return bedtimeAt(addDays(new Date(`${s.date}T12:00`), -1).getTime(), bedtime);
+  return bedtimeAt(addDays(new Date(`${s.date}T12:00`), -1).getTime(), settings);
 }
 
 export function analyze({ drinks, sleep, settings }) {
@@ -61,7 +61,7 @@ export function analyze({ drinks, sleep, settings }) {
   const own = drinks.filter((d) => !d.demo);
   const nights = sleep
     .filter((s) => !s.demo && (s.score != null || s.asleepMin > 0))
-    .map((s) => ({ s, bed: bedOf(s, settings.bedtime), prev: addDays(new Date(`${s.date}T12:00`), -1) }))
+    .map((s) => ({ s, bed: bedOf(s, settings), prev: addDays(new Date(`${s.date}T12:00`), -1) }))
     .filter((n) => drinksOnDay(own, n.prev).length > 0);
   result.nights = nights.length;
   if (nights.length < MIN_NIGHTS) return result;
@@ -107,5 +107,5 @@ export function effectiveHalfLife(settings, insights) {
 // Empfehlung für den letzten Kaffee: persönlich, sonst allgemeiner Richtwert (6 h vor dem Schlafen).
 export function lastCoffeeAdvice(settings, insights) {
   const hours = insights.cutoffHoursBefore ?? DEFAULT_CUTOFF_H;
-  return { hours, time: minusHours(settings.bedtime || '22:30', hours), personal: insights.cutoffHoursBefore != null };
+  return { hours, time: minusHours(hmFor(settings, new Date()) || '22:30', hours), personal: insights.cutoffHoursBefore != null };
 }

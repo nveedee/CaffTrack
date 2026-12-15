@@ -32,6 +32,12 @@ Später ersetzt man die Funktionen in `api.js` durch `fetch`-Aufrufe (Getränke:
 
 Das Koffeinmodell (`caffeine.js`) ist eine Schätzung: Aufnahme über 30 Minuten, danach Abbau mit einstellbarer Halbwertszeit (Standard 5 Stunden).
 
+## Garmin-Export importieren (Schlafzeiten, Phasen, Wochentage)
+
+intervals.icu liefert nur Schlafdauer und Schlafwert. Für Einschlaf- und Aufwachzeiten sowie Schlafphasen liest die App den Datenexport von Garmin ein (Einstellungen, Garmin Connect). Die Datei wird nur im Browser gelesen (`js/zip.js`, `js/garmin-import.js`) und im `localStorage` gespeichert, nichts wird hochgeladen. Aus den Zeiten berechnet `js/rhythm.js` Durchschnitt, Regelmässigkeit, sozialen Jetlag und die Zeiten pro Wochentag. Die Schlafenszeit pro Wochentag fliesst in die Koffein-Empfehlungen ein.
+
+Das Format (`…_sleepData.json`) ist aus der Dokumentation bekannt, aber nicht mit einem echten Export geprüft. Findet der Import keine Nächte, zeigt die App an, welche Dateien und Felder sie gesehen hat.
+
 ## Auf den Home-Bildschirm
 
 - Installation funktioniert nur über **HTTPS** oder `localhost`. Auf dem Handy im lokalen Netz (`http://192.168.x.x:8080`) bietet der Browser sie nicht an.

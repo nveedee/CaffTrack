@@ -32,17 +32,30 @@ export function timeBelow(drinks, from, threshold, halfLifeH = 5) {
   return null;
 }
 
-// Schlafenszeit ("HH:MM") am Tag von `ref`; liegt sie schon in der Vergangenheit, die nächste.
-export function bedtimeAt(ref, hm) {
-  const [h, m] = hm.split(':').map(Number);
-  const t = startOfDay(ref);
-  t.setHours(h, m, 0, 0);
-  return t.getTime();
+// Schlafenszeit ("HH:MM") für den Abend des Tages von `date`. `spec` ist ein "HH:MM"-Text oder die
+// Einstellungen: dann gilt die Zeit des Wochentags (settings.bedtimeByDay, Index = Date.getDay()),
+// sonst settings.bedtime.
+export function hmFor(spec, date) {
+  if (typeof spec === 'string') return spec;
+  return spec.bedtimeByDay?.[new Date(date).getDay()] ?? spec.bedtime;
 }
 
-export function nextBedtime(now, hm) {
-  const t = bedtimeAt(now, hm);
-  return t > now ? t : t + 86400000;
+// Zeitpunkt der Schlafenszeit am Abend des Tages von `ref`. Zeiten vor 12 Uhr (z. B. 00:30) gelten
+// für die Nacht nach diesem Abend.
+export function bedtimeAt(ref, spec) {
+  const [h, m] = hmFor(spec, ref).split(':').map(Number);
+  const t = startOfDay(ref);
+  t.setHours(h, m, 0, 0);
+  return t.getTime() + (h < 12 ? 86400000 : 0);
+}
+
+// Nächste Schlafenszeit ab `now` (heute Abend oder, wenn vorbei, morgen Abend).
+export function nextBedtime(now, spec) {
+  const t = bedtimeAt(now, spec);
+  if (t > now) return t;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return bedtimeAt(tomorrow.getTime(), spec);
 }
 
 export function levelLabel(mg) {

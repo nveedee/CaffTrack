@@ -1,5 +1,7 @@
 import { esc } from '../util.js';
 import { garminHint } from './dashboard.js';
+import { importFiles } from '../garmin-import.js';
+import { fmtDateShort } from '../util.js';
 import { bmi, bmiLabel, initials, recommendTarget } from '../profile.js';
 import { healthFacts } from './health-card.js';
 
@@ -16,7 +18,7 @@ const healthBlock = (s) => (s.age && s.heightCm && s.weightKg
   ? healthFacts(s)
   : '<p class="sub">Trage Alter, Grösse und Gewicht ein, dann berechnet die App deine Richtwerte.</p>');
 
-export function settingsView({ settings, garmin, insights }, ctx) {
+export function settingsView({ settings, garmin, insights, rhythm, importInfo }, ctx) {
   const s = settings;
   const b = bmi(s);
   const rec = recommendTarget(s);
@@ -63,8 +65,10 @@ export function settingsView({ settings, garmin, insights }, ctx) {
       <div class="grid2">
         <label class="field"><span>Halbwertszeit</span>
           <select data-key="halfLifeSel"><option value="auto" ${s.halfLifeMode !== 'manual' ? 'selected' : ''}>Automatisch (empfohlen)</option>${[3, 4, 5, 6, 7, 8, 9, 10].map((h) => `<option value="${h}" ${s.halfLifeMode === 'manual' && s.halfLifeManual === h ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
-        <label class="field"><span>Übliche Schlafenszeit</span><input data-key="bedtime" type="time" value="${esc(s.bedtime)}"></label>
+        <label class="field"><span>Übliche Schlafenszeit</span><input data-key="bedtime" type="time" value="${esc(s.bedtimeManual ?? s.bedtime)}"></label>
       </div>
+      ${toggle('bedtimeAuto', 'Schlafenszeit aus Garmin-Daten', 'Nutzt deinen Durchschnitt pro Wochentag, sobald mindestens 5 Nächte mit Zeiten vorliegen')}
+      <p class="sub">${s.bedtimeSource === 'garmin' ? `Aktuell aus deinen Garmin-Daten: Ø ${esc(s.bedtime)} Uhr, pro Wochentag leicht unterschiedlich.` : 'Aktuell gilt die eingestellte Zeit. Mit importierten Garmin-Zeiten wird sie automatisch berechnet.'}</p>
     </section>
 
     <section class="card form" aria-labelledby="s-look">
@@ -85,6 +89,13 @@ export function settingsView({ settings, garmin, insights }, ctx) {
       <h2 id="s-garmin">Garmin Connect</h2>
       <p class="status"><span class="dot ${garmin.connected ? 'on' : ''}"></span>${garmin.connected ? 'Verbunden über intervals.icu' : 'Nicht verbunden'}</p>
       <p class="sub">${garminHint(garmin)}</p>
+      <div class="import">
+        <p class="row-title">Garmin-Export importieren</p>
+        <p class="sub">Für Einschlaf- und Aufwachzeiten, Schlafphasen und die Auswertung nach Wochentag. Garmin-Daten anfordern: Konto bei Garmin, Datenverwaltung, «Export deiner Daten». Garmin schickt dir einen Download-Link per E-Mail, das kann dauern. Wähle danach die ZIP-Datei (oder einzelne <code>…_sleepData.json</code>). Sie wird nur in deinem Browser gelesen und nicht hochgeladen.</p>
+        <label class="btn secondary file-btn">Export-Datei wählen<input type="file" id="garmin-file" accept=".zip,.json" multiple hidden></label>
+        <p id="import-status" class="sub" role="status" aria-live="polite">${importInfo.count ? `Importiert: ${importInfo.count} Nächte (${fmtDateShort(new Date(`${importInfo.from}T12:00`))} bis ${fmtDateShort(new Date(`${importInfo.to}T12:00`))}).` : ''}</p>
+        ${importInfo.count ? '<button class="btn danger" id="import-clear" type="button">Importierte Garmin-Daten löschen</button>' : ''}
+      </div>
       ${garmin.connected ? '' : '<p class="sub">Die Garmin-Daten kommen über intervals.icu. Schlüssel dort unter Settings, Developer Settings erzeugen und in der Datei .env eintragen (Vorlage: .env.example), dann den garmin-service neu starten.</p>'}
     </section>
 
@@ -133,6 +144,30 @@ export function settingsView({ settings, garmin, insights }, ctx) {
       root.querySelector('#use-rec')?.addEventListener('click', async () => {
         await ctx.api.saveSettings({ targetMg: rec });
         ctx.toast('Tagesziel angepasst');
+        ctx.refresh();
+      });
+      const status = root.querySelector('#import-status');
+      root.querySelector('#garmin-file').addEventListener('change', async (e) => {
+        const files = [...e.target.files];
+        if (!files.length) return;
+        status.textContent = 'Lese Datei …';
+        const res = await importFiles(files);
+        if (res.error) { status.textContent = `Fehler: ${res.error}`; return; }
+        if (!res.entries.length) {
+          const types = Object.entries(res.types).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k} (${n})`).join(', ');
+          status.textContent = `Keine Schlafnächte gefunden. ${res.filesRead} Schlaf-Datei(en) gelesen, ${res.records} Einträge.`
+            + (types ? ` Dateien im Export: ${types}.` : ' Im Export wurde keine Datei «sleepData» gefunden.')
+            + (res.keys.length ? ` Felder des ersten Eintrags: ${res.keys.slice(0, 25).join(', ')}.` : '');
+          return;
+        }
+        const total = await ctx.api.importGarmin(res.entries);
+        ctx.toast(`${res.entries.length} Nächte importiert`);
+        status.textContent = `${res.entries.length} Nächte importiert, insgesamt ${total}.`;
+        ctx.refresh();
+      });
+      root.querySelector('#import-clear')?.addEventListener('click', async () => {
+        await ctx.api.clearGarminImport();
+        ctx.toast('Import gelöscht');
         ctx.refresh();
       });
       root.querySelector('#install')?.addEventListener('click', () => {

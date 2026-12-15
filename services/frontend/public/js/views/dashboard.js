@@ -31,14 +31,14 @@ export function dashboardView({ drinks, sleep, settings, garmin, insights }, ctx
   const today = drinksOnDay(drinks, now);
   const total = sumMg(today);
   const level = levelAt(drinks, now.getTime(), h);
-  const bed = nextBedtime(now.getTime(), settings.bedtime);
+  const bed = nextBedtime(now.getTime(), settings);
   const bedLevel = levelAt(drinks, bed, h);
   const pct = Math.min(100, (total / settings.targetMg) * 100);
   const recent = [...drinks].filter((d) => d.time <= now.getTime() + 3600000).sort((a, b) => b.time - a.time).slice(0, 5);
   const last = sleep[sleep.length - 1];
   const name = settings.name.trim();
   const advice = lastCoffeeAdvice(settings, insights);
-  const bedToday = bedtimeAt(now.getTime(), settings.bedtime);
+  const bedToday = bedtimeAt(now.getTime(), settings);
   const noMore = now.getTime() > bedToday - advice.hours * 3600000 && now.getTime() < bedToday;
   const left = Math.max(0, settings.targetMg - total);
   const learn = insights.status === 'ready' ? `Persönlich berechnet aus ${insights.nights} Nächten.`
@@ -110,7 +110,8 @@ export function dashboardView({ drinks, sleep, settings, garmin, insights }, ctx
         <section class="card" aria-labelledby="advice-h">
           <div class="card-head"><h2 id="advice-h">Empfehlung</h2></div>
           <p class="value">${noMore ? 'Heute kein Koffein mehr' : `Letzter Kaffee bis ${advice.time} Uhr`}</p>
-          <p class="sub">${noMore ? `Bis zur Schlafenszeit (${settings.bedtime}) bleiben weniger als ${String(advice.hours).replace('.', ',')} Stunden.` : left > 0 ? `Heute sind noch bis zu ${left} mg im Rahmen deines Tagesziels.` : 'Dein Tagesziel ist für heute erreicht.'}</p>
+          <p class="sub">${noMore ? `Bis zur Schlafenszeit (${fmtTime(bedToday)}) bleiben weniger als ${String(advice.hours).replace('.', ',')} Stunden.` : left > 0 ? `Heute sind noch bis zu ${left} mg im Rahmen deines Tagesziels.` : 'Dein Tagesziel ist für heute erreicht.'}</p>
+          <p class="sub">Schlafenszeit heute ca. ${fmtTime(bedToday)}${settings.bedtimeSource === 'garmin' ? ' (Durchschnitt deiner Garmin-Daten für diesen Wochentag)' : ''}.</p>
           <p class="sub">${learn}</p>
         </section>
 
@@ -138,7 +139,7 @@ export function dashboardView({ drinks, sleep, settings, garmin, insights }, ctx
   return {
     html,
     mount(root) {
-      caffeineChart(root.querySelector('#chart'), { drinks, now, bedtimeTs: bedtimeAt(now.getTime(), settings.bedtime), halfLifeH: h });
+      caffeineChart(root.querySelector('#chart'), { drinks, now, bedtimeTs: bedtimeAt(now.getTime(), settings), halfLifeH: h });
       root.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
         await ctx.api.removeDrink(b.dataset.remove);
         ctx.toast('Getränk gelöscht');

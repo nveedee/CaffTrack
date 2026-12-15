@@ -2,7 +2,7 @@ import { bedtimeAt, levelAt } from '../caffeine.js';
 import { barChart } from '../charts.js';
 import { lastCoffeeAdvice } from '../insights.js';
 import { sleepNeed } from '../profile.js';
-import { addDays, esc, fmtDateLong, fmtDuration, fmtTime } from '../util.js';
+import { addDays, esc, fmtDateLong, fmtDateShort, fmtDuration, fmtTime } from '../util.js';
 
 const PHASES = [
   ['deep', 'Tiefschlaf', 'var(--phase-deep)'],
@@ -10,6 +10,36 @@ const PHASES = [
   ['light', 'Leichtschlaf', 'var(--phase-light)'],
   ['awake', 'Wach', 'var(--phase-awake)'],
 ];
+
+const DAYS = [['Montag', 1], ['Dienstag', 2], ['Mittwoch', 3], ['Donnerstag', 4], ['Freitag', 5], ['Samstag', 6], ['Sonntag', 0]];
+
+function rhythmCard(r) {
+  if (!r) {
+    return `<section class="card" aria-labelledby="rh"><div class="card-head"><h2 id="rh">Dein Schlafrhythmus</h2></div>
+      <p class="sub">Für Einschlaf- und Aufwachzeiten pro Wochentag braucht die App die Zeiten aus Garmin. Importiere dafür deinen Garmin-Export in den <a href="#/settings">Einstellungen</a>.</p></section>`;
+  }
+  const today = new Date().getDay();
+  const w = r.weekend;
+  const jet = w && Math.abs(w.jetlagMin) >= 15
+    ? `<p class="insight">An freien Tagen liegt die Mitte deines Schlafs im Schnitt ${Math.abs(w.jetlagMin)} Minuten ${w.jetlagMin > 0 ? 'später' : 'früher'} als unter der Woche (sozialer Jetlag). ${Math.abs(w.jetlagMin) >= 60 ? 'Ab etwa einer Stunde gilt das als Belastung für den Körper.' : 'Das ist ein kleiner Unterschied.'}</p>` : '';
+  const reg = r.overall.bedStdMin <= 30 ? 'sehr regelmässig' : r.overall.bedStdMin <= 60 ? 'ziemlich regelmässig' : 'unregelmässig';
+  return `<section class="card" aria-labelledby="rh">
+    <div class="card-head"><h2 id="rh">Dein Schlafrhythmus</h2>${r.demo ? '<span class="tag">Demo</span>' : ''}</div>
+    <dl class="facts">
+      <div><dt>Ø Einschlafen</dt><dd>${r.overall.bed} Uhr<small>schwankt um ± ${r.overall.bedStdMin} min, ${reg}</small></dd></div>
+      <div><dt>Ø Aufwachen</dt><dd>${r.overall.wake} Uhr<small>schwankt um ± ${r.overall.wakeStdMin} min</small></dd></div>
+      <div><dt>Ø Schlafdauer</dt><dd>${fmtDuration(r.overall.asleepMin)}<small>ohne Wachphasen</small></dd></div>
+      ${r.phases ? `<div><dt>Ø Phasen</dt><dd>Tief ${r.phases.deep} %, REM ${r.phases.rem} %<small>Leicht ${r.phases.light} %, wach ${r.phases.awake} %</small></dd></div>` : ''}
+    </dl>
+    ${jet}
+    <table class="week">
+      <thead><tr><th scope="col">Tag</th><th scope="col">Ins Bett (Abend)</th><th scope="col">Aufstehen (Morgen)</th></tr></thead>
+      <tbody>${DAYS.map(([name, i]) => `<tr ${i === today ? 'class="today"' : ''}>
+        <th scope="row">${name}</th><td>${r.byDay[i].bed ?? '–'}<small>${r.byDay[i].bedN} Nächte</small></td><td>${r.byDay[i].wake ?? '–'}<small>${r.byDay[i].wakeN} Nächte</small></td></tr>`).join('')}</tbody>
+    </table>
+    <p class="sub spaced">Berechnet aus ${r.n} Nächten (${fmtDateShort(new Date(`${r.from}T12:00`))} bis ${fmtDateShort(new Date(`${r.to}T12:00`))}). Tage mit weniger als 3 Nächten werden nicht gezeigt. Diese Zeiten nutzt die App als deine Schlafenszeit für Koffein-Empfehlungen.</p>
+  </section>`;
+}
 
 const de = (n, d = 0) => Number(n).toFixed(d).replace('.', ',');
 
@@ -39,9 +69,9 @@ const scoreWord = (s) => (s >= 85 ? 'Sehr gut' : s >= 70 ? 'Gut' : s >= 55 ? 'Mi
 const avg = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 
 // Ohne gemessene Einschlafzeit wird die übliche Schlafenszeit des Vortags angenommen.
-const bedOf = (s, settings) => s.bed ?? bedtimeAt(addDays(new Date(`${s.date}T12:00`), -1).getTime(), settings.bedtime);
+const bedOf = (s, settings) => s.bed ?? bedtimeAt(addDays(new Date(`${s.date}T12:00`), -1).getTime(), settings);
 
-export function sleepView({ drinks, sleep, settings, insights }) {
+export function sleepView({ drinks, sleep, settings, insights, rhythm }) {
   if (!sleep.length) {
     return {
       html: `<header class="page-head"><div><p class="eyebrow">Schlafanalyse</p><h1>Keine Schlafdaten</h1></div></header>
@@ -72,7 +102,9 @@ export function sleepView({ drinks, sleep, settings, insights }) {
     </header>
 
     ${last.demo ? `<p class="notice"><strong>Demo-Daten.</strong> Es besteht keine Verbindung zu Garmin Connect. Alle Schlafwerte sind erfunden.</p>` : ''}
-    ${last.live ? `<p class="notice"><strong>Live-Daten</strong> von intervals.icu (Garmin). Übernommen werden Dauer und Qualität.${hasDemoDrinks ? ' Die Koffeinwerte im Vergleich stammen teils aus Demo-Daten.' : ''}</p>` : ''}
+    ${last.live && last.bed ? `<p class="notice"><strong>Live-Daten</strong> von intervals.icu, ergänzt um Zeiten und Phasen aus deinem Garmin-Export.${hasDemoDrinks ? ' Die Koffeinwerte im Vergleich stammen teils aus Demo-Daten.' : ''}</p>` : ''}
+    ${last.live && !last.bed ? `<p class="notice"><strong>Live-Daten</strong> von intervals.icu (Garmin): Dauer und Qualität. Für Schlafzeiten und Phasen <a href="#/settings">Garmin-Export importieren</a>.${hasDemoDrinks ? ' Die Koffeinwerte im Vergleich stammen teils aus Demo-Daten.' : ''}</p>` : ''}
+    ${!last.live && last.exported ? `<p class="notice"><strong>Garmin-Export</strong>, letzte importierte Nacht: ${fmtDateShort(wakeDate)}. Neuere Nächte erscheinen, sobald intervals.icu sie liefert oder du einen neuen Export importierst.</p>` : ''}
 
     <section class="card" aria-label="Letzte Nacht">
       <div class="sleep-top">
@@ -89,8 +121,10 @@ export function sleepView({ drinks, sleep, settings, insights }) {
       </div>
       <ul class="legend">
         ${PHASES.map(([k, name, c]) => `<li><span class="swatch" style="background:${c}"></span>${name}<b>${fmtDuration(last.phases[k])}</b></li>`).join('')}
-      </ul>` : `<p class="sub spaced">Schlafphasen und Schlafzeiten liegen für diese Quelle nicht vor.</p>`}
+      </ul>` : `<p class="sub spaced">Schlafphasen und Schlafzeiten liegen für diese Quelle nicht vor. Importiere deinen Garmin-Export in den <a href="#/settings">Einstellungen</a>.</p>`}
     </section>
+
+    ${rhythmCard(rhythm)}
 
     <section class="card" aria-labelledby="pers">
       <div class="card-head"><h2 id="pers">Deine persönliche Auswertung</h2></div>

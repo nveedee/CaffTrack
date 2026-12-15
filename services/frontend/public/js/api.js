@@ -8,9 +8,10 @@
 //   getGarminStatus                      -> garmin-service       (Port 3004)
 // Die Signaturen bleiben gleich, die Views müssen nicht angepasst werden.
 import { createDemoDrinks, createDemoSleep } from './demo-data.js';
+import { mergeSleep } from './garmin-import.js';
 import { dayKey } from './util.js';
 
-const KEYS = { drinks: 'ct.drinks', sleep: 'ct.sleep', settings: 'ct.settings', meta: 'ct.meta' };
+const KEYS = { drinks: 'ct.drinks', sleep: 'ct.sleep', settings: 'ct.settings', meta: 'ct.meta', garmin: 'ct.garmin' };
 
 export const DEFAULT_SETTINGS = {
   onboarded: false,
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   halfLifeMode: 'auto', // auto = aus Profil und eigenem Schlaf berechnet, manual = fester Wert
   halfLifeH: 5,
   bedtime: '22:30',
+  bedtimeAuto: true, // Schlafenszeit aus den Garmin-Daten berechnen, sobald genug Nächte vorliegen
   theme: 'auto',
   notifyLimit: true,
   notifyBedtime: true,
@@ -106,9 +108,30 @@ export const api = {
 
   async listSleep() {
     const live = await loadLive();
-    if (live.state === 'ok' && live.sleep.length) return live.sleep.map(fromLive);
+    const liveEntries = live.state === 'ok' ? live.sleep.map(fromLive) : [];
+    const imported = read(KEYS.garmin, []);
+    // Echte Daten: intervals.icu (neu, nur Dauer und Wert) plus Garmin-Export (Zeiten und Phasen)
+    if (liveEntries.length || imported.length) return mergeSleep(liveEntries, imported);
     ensureSeeded();
     return read(KEYS.sleep, []).sort((a, b) => a.bed - b.bed);
+  },
+
+  // Importierte Nächte aus dem Garmin-Export; ein neuer Import ersetzt gleiche Tage.
+  async importGarmin(entries) {
+    const byDate = new Map(read(KEYS.garmin, []).map((e) => [e.date, e]));
+    entries.forEach((e) => byDate.set(e.date, e));
+    const all = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    write(KEYS.garmin, all);
+    return all.length;
+  },
+
+  async garminImportInfo() {
+    const all = read(KEYS.garmin, []);
+    return { count: all.length, from: all[0]?.date ?? null, to: all[all.length - 1]?.date ?? null };
+  },
+
+  async clearGarminImport() {
+    write(KEYS.garmin, []);
   },
 
   async getSettings() {
@@ -135,6 +158,7 @@ export const api = {
   async clearAll() {
     write(KEYS.drinks, []);
     write(KEYS.sleep, []);
+    write(KEYS.garmin, []);
     write(KEYS.meta, { seededOn: dayKey(new Date()), demoEnabled: false });
   },
 };

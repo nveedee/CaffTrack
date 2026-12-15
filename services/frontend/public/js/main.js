@@ -7,6 +7,7 @@ import { historyView } from './views/history.js';
 import { settingsView } from './views/settings.js';
 import { welcomeView } from './views/welcome.js';
 import { analyze, effectiveHalfLife } from './insights.js';
+import { analyzeRhythm } from './rhythm.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ROUTES = [
@@ -54,10 +55,11 @@ function renderNav(active) {
 async function render() {
   const id = ++renderId;
   const path = location.hash.slice(1) || '/';
-  const [drinks, sleep, settings, garmin] = await Promise.all([api.listDrinks(), api.listSleep(), api.getSettings(), api.getGarminStatus()]);
+  const [drinks, sleep, rawSettings, garmin, importInfo] = await Promise.all([api.listDrinks(), api.listSleep(), api.getSettings(), api.getGarminStatus(), api.garminImportInfo()]);
   if (id !== renderId) return; // eine neuere Anfrage hat übernommen
 
   // Beim ersten Start zuerst das Profil einrichten.
+  const settings = rawSettings;
   if (!settings.onboarded && path !== '/welcome') { location.replace('#/welcome'); return; }
   if (settings.onboarded && path === '/welcome') { location.replace('#/'); return; }
   const route = path === '/welcome' ? WELCOME : ROUTES.find((r) => r.path === path) || ROUTES[0];
@@ -70,10 +72,19 @@ async function render() {
   const scroll = window.scrollY;
   disposeCharts();
   // Halbwertszeit: manuell, aus dem eigenen Schlaf berechnet oder Grundwert aus dem Profil.
-  const insights = analyze({ drinks, sleep, settings });
-  const hl = effectiveHalfLife(settings, insights);
-  const eff = { ...settings, halfLifeManual: settings.halfLifeH, halfLifeH: hl.h, halfLifeSource: hl.source };
-  const { html, mount } = route.view({ drinks, sleep, settings: eff, garmin, insights }, ctx);
+  // Schlafenszeit: aus echten Garmin-Zeiten (pro Wochentag), sonst der eingestellte Wert.
+  const rhythm = analyzeRhythm(sleep);
+  const auto = settings.bedtimeAuto !== false && rhythm && !rhythm.demo && rhythm.n >= 5;
+  const base = {
+    ...settings,
+    bedtimeManual: settings.bedtime,
+    bedtimeSource: auto ? 'garmin' : 'manual',
+    ...(auto ? { bedtime: rhythm.overall.bed, bedtimeByDay: rhythm.byDay.map((d) => d.bed) } : {}),
+  };
+  const insights = analyze({ drinks, sleep, settings: base });
+  const hl = effectiveHalfLife(base, insights);
+  const eff = { ...base, halfLifeManual: settings.halfLifeH, halfLifeH: hl.h, halfLifeSource: hl.source };
+  const { html, mount } = route.view({ drinks, sleep, settings: eff, garmin, insights, rhythm, importInfo }, ctx);
   view.innerHTML = html;
   const changed = lastPath !== route.path;
   view.classList.toggle('enter', changed);

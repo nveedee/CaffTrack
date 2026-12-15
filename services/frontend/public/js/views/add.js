@@ -56,7 +56,7 @@ export function addView({ drinks, settings }, ctx) {
         if (!Number.isFinite(time) || !(mg >= 0)) { root.querySelector('#preview').innerHTML = ''; return; }
         const all = [...drinks, { time, mg }];
         const peak = levelAt(all, time + 30 * 60000, settings.halfLifeH);
-        const bed = nextBedtime(time, settings.bedtime);
+        const bed = nextBedtime(time, settings);
         const bedLevel = levelAt(all, bed, settings.halfLifeH);
         const warn = bedLevel >= 50;
         const notes = [];

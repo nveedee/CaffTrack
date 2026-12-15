@@ -2,11 +2,11 @@
 
 // Minimaler Service Worker: legt die App-Shell in den Cache, damit die App
 // installierbar ist und die Oberfläche auch offline startet.
-const CACHE = 'caffeine-tracker-v5';
+const CACHE = 'caffeine-tracker-v6';
 const SHELL = [
   '/', '/index.html', '/css/style.css', '/manifest.webmanifest', '/icons/icon-192.png',
   '/js/main.js', '/js/api.js', '/js/demo-data.js', '/js/caffeine.js', '/js/charts.js',
-  '/js/presets.js', '/js/util.js', '/js/profile.js', '/js/insights.js',
+  '/js/presets.js', '/js/util.js', '/js/profile.js', '/js/zip.js', '/js/garmin-import.js', '/js/rhythm.js', '/js/insights.js',
   '/js/views/dashboard.js', '/js/views/add.js', '/js/views/sleep.js', '/js/views/history.js', '/js/views/settings.js', '/js/views/welcome.js', '/js/views/health-card.js',
 ];
 

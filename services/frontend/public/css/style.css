@@ -205,6 +205,18 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 #preview:empty { display: none; }
 #preview { display: flex; flex-direction: column; gap: 14px; }
 
+.file-btn { display: inline-flex; align-items: center; cursor: pointer; align-self: flex-start; }
+.import { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.import code { font-size: 12px; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+.notice a, .sub a { color: var(--brand); }
+.week { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+.week th, .week td { text-align: left; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 400; }
+.week thead th { font-size: 12px; color: var(--muted); border-top: 0; }
+.week tbody th { font-weight: 500; }
+.week td { font-weight: 500; }
+.week small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.week tr.today th, .week tr.today td { color: var(--brand); }
+
 /* Schlaf */
 .sleep-top { display: flex; gap: 40px; flex-wrap: wrap; }
 .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0; padding: 14px 0; border-block: 1px solid var(--line); }
