@@ -45,3 +45,25 @@ test('Pfad ausserhalb von public/ und unbekannter Pfad liefern 404', async () =>
     server.close();
   }
 });
+
+test('/api/sleep wird an den garmin-service weitergeleitet, bei Ausfall 502', async () => {
+  const http = require('node:http');
+  const upstream = await new Promise((r) => {
+    const s = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ via: req.url })); });
+    s.listen(0, () => r(s));
+  });
+  const server = await start();
+  const old = process.env.GARMIN_SERVICE_URL;
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    process.env.GARMIN_SERVICE_URL = `http://127.0.0.1:${upstream.address().port}`;
+    assert.deepEqual(await (await fetch(`${base}/api/sleep?days=7`)).json(), { via: '/sleep?days=7' });
+    upstream.close();
+    process.env.GARMIN_SERVICE_URL = 'http://127.0.0.1:1';
+    assert.equal((await fetch(`${base}/api/sleep`)).status, 502);
+  } finally {
+    if (old === undefined) delete process.env.GARMIN_SERVICE_URL; else process.env.GARMIN_SERVICE_URL = old;
+    server.close();
+    upstream.close();
+  }
+});

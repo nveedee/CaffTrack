@@ -36,3 +36,9 @@ garmin-service/
 ├── package.json
 └── README.md
 ```
+
+## Schlafdaten von intervals.icu
+
+`GET /sleep?days=30` liefert die Schlafdaten aus intervals.icu (dort sind die Garmin-Daten synchronisiert), `GET /status` zeigt, ob der Zugang eingerichtet ist.
+
+Einrichten: In intervals.icu unter Settings, Developer Settings einen API-Schlüssel erzeugen. Im Projektstamm `.env.example` nach `.env` kopieren und `INTERVALS_ATHLETE_ID` und `INTERVALS_API_KEY` eintragen. `.env` wird nicht ins Git übernommen. Ohne Zugangsdaten antwortet `/sleep` mit 503, und das Frontend zeigt Demo-Daten. Übernommen werden Dauer und Qualität pro Nacht.

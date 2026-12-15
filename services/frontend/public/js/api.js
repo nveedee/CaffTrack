@@ -55,6 +55,32 @@ function ensureSeeded(force = false) {
   write(KEYS.meta, { seededOn: today, demoEnabled: true });
 }
 
+// Live-Schlafdaten über den Proxy des Frontend-Servers (-> garmin-service -> intervals.icu).
+// Ergebnis wird kurz zwischengespeichert, damit Schlaf und Status dieselbe Antwort nutzen.
+let liveCache = { at: 0, promise: null };
+
+function loadLive() {
+  if (liveCache.promise && Date.now() - liveCache.at < 30000) return liveCache.promise;
+  liveCache.at = Date.now();
+  liveCache.promise = (async () => {
+    try {
+      const res = await fetch('/api/sleep?days=30', { cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) return { state: 'ok', sleep: body.sleep || [] };
+      return { state: body.error || 'upstream_error', sleep: [] };
+    } catch {
+      return { state: 'offline', sleep: [] };
+    }
+  })();
+  return liveCache.promise;
+}
+
+// intervals.icu liefert nur Dauer und Qualität; Zeiten und Phasen fehlen (null).
+const fromLive = (e) => ({
+  id: `live-${e.date}`, date: e.date, asleepMin: e.asleepMin, score: e.score,
+  bed: null, wake: null, phases: null, demo: false, live: true,
+});
+
 export const api = {
   async listDrinks() {
     ensureSeeded();
@@ -73,6 +99,8 @@ export const api = {
   },
 
   async listSleep() {
+    const live = await loadLive();
+    if (live.state === 'ok' && live.sleep.length) return live.sleep.map(fromLive);
     ensureSeeded();
     return read(KEYS.sleep, []).sort((a, b) => a.bed - b.bed);
   },
@@ -87,9 +115,10 @@ export const api = {
     return next;
   },
 
-  // Es gibt noch keine echte Verbindung. Der Status ist bewusst immer "nicht verbunden".
+  // state: ok | not_configured | upstream_auth | upstream_error | offline
   async getGarminStatus() {
-    return { connected: false, available: false };
+    const live = await loadLive();
+    return { connected: live.state === 'ok', state: live.state, source: 'intervals.icu' };
   },
 
   async resetDemo() {

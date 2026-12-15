@@ -38,6 +38,10 @@ services:
         PORT: "3004"
     ports:
       - "3004:3004"
+    # Optional: INTERVALS_ATHLETE_ID und INTERVALS_API_KEY aus .env (siehe .env.example)
+    env_file:
+      - path: .env
+        required: false
     restart: unless-stopped
 
   sleep-analysis-service:
@@ -58,4 +62,6 @@ services:
         PORT: "8080"
     ports:
       - "8080:8080"
+    environment:
+      GARMIN_SERVICE_URL: http://garmin-service:3004
     restart: unless-stopped

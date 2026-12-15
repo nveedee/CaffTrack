@@ -16,6 +16,14 @@ function statusText(level, below, now) {
   return `Unter 50 mg ${tomorrow ? 'morgen ' : ''}ab ca. ${fmtTime(below)} Uhr.`;
 }
 
+export function garminHint(g) {
+  if (g.connected) return 'Schlafdaten live über intervals.icu.';
+  if (g.state === 'upstream_auth') return 'intervals.icu lehnt den Zugang ab. Athleten-ID und API-Schlüssel in .env prüfen.';
+  if (g.state === 'upstream_error') return 'intervals.icu ist gerade nicht erreichbar. Es werden Demo-Daten gezeigt.';
+  if (g.state === 'offline') return 'Der garmin-service ist nicht erreichbar. Es werden Demo-Daten gezeigt.';
+  return 'Noch nicht eingerichtet: INTERVALS_ATHLETE_ID und INTERVALS_API_KEY in .env eintragen. Bis dahin Demo-Daten.';
+}
+
 export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
   const now = new Date();
   const h = settings.halfLifeH;
@@ -98,7 +106,7 @@ export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
           </div>
           ${last ? `
             <p class="value">${fmtDuration(last.asleepMin)}</p>
-            <p class="sub">Qualität ${last.score} von 100 · ${fmtTime(last.bed)} bis ${fmtTime(last.wake)}</p>
+            <p class="sub">${[last.score != null ? `Qualität ${last.score} von 100` : '', last.bed ? `${fmtTime(last.bed)} bis ${fmtTime(last.wake)}` : fmtDateLong(new Date(`${last.date}T12:00`))].filter(Boolean).join(' · ')}</p>
             <a class="link" href="#/sleep">Schlafanalyse ansehen</a>`
           : `<p class="empty">Keine Schlafdaten vorhanden.</p>`}
         </section>
@@ -106,7 +114,7 @@ export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
         <section class="card" aria-labelledby="garmin-h">
           <div class="card-head"><h2 id="garmin-h">Garmin Connect</h2></div>
           <p class="status"><span class="dot ${garmin.connected ? 'on' : ''}"></span>${garmin.connected ? 'Verbunden' : 'Nicht verbunden'}</p>
-          <p class="sub">Die Anbindung folgt mit dem garmin-service. Bis dahin zeigt die App Demo-Schlafdaten.</p>
+          <p class="sub">${garminHint(garmin)}</p>
           <a class="link" href="#/settings">Zu den Einstellungen</a>
         </section>
       </div>

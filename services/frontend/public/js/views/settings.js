@@ -1,4 +1,5 @@
 import { esc } from '../util.js';
+import { garminHint } from './dashboard.js';
 
 export function settingsView({ settings, garmin }, ctx) {
   const s = settings;
@@ -47,9 +48,9 @@ export function settingsView({ settings, garmin }, ctx) {
 
     <section class="card form" aria-labelledby="s-garmin">
       <h2 id="s-garmin">Garmin Connect</h2>
-      <p class="status"><span class="dot ${garmin.connected ? 'on' : ''}"></span>${garmin.connected ? 'Verbunden' : 'Nicht verbunden'}</p>
-      <p class="sub">Die Anbindung ist noch nicht verfügbar und folgt mit dem garmin-service. Bis dahin zeigt die App Demo-Schlafdaten.</p>
-      <button class="btn secondary" type="button" disabled>Mit Garmin Connect verbinden</button>
+      <p class="status"><span class="dot ${garmin.connected ? 'on' : ''}"></span>${garmin.connected ? 'Verbunden über intervals.icu' : 'Nicht verbunden'}</p>
+      <p class="sub">${garminHint(garmin)}</p>
+      ${garmin.connected ? '' : '<p class="sub">Die Garmin-Daten kommen über intervals.icu. Schlüssel dort unter Settings, Developer Settings erzeugen und in der Datei .env eintragen (Vorlage: .env.example), dann den garmin-service neu starten.</p>'}
     </section>
 
     <section class="card form" aria-labelledby="s-app">

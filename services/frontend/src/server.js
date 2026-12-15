@@ -23,10 +23,27 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Leitet /api/garmin/* an den garmin-service weiter, damit der Browser nur diesen Server anspricht
+// (kein CORS, und der garmin-service muss nicht nach aussen erreichbar sein).
+const PROXY = { '/api/sleep': '/sleep', '/api/garmin/status': '/status' };
+
+async function proxy(req, res, target, search) {
+  const base = (process.env.GARMIN_SERVICE_URL || 'http://localhost:3004').replace(/\/$/, '');
+  try {
+    const up = await fetch(`${base}${target}${search}`, { signal: AbortSignal.timeout(10000) });
+    res.writeHead(up.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(await up.text());
+  } catch {
+    sendJson(res, 502, { error: 'garmin-service nicht erreichbar' });
+  }
+}
+
 function createServer() {
   return http.createServer((req, res) => {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method Not Allowed' });
-    const urlPath = decodeURIComponent(req.url.split('?')[0]);
+    const [rawPath, ...q] = req.url.split('?');
+    const urlPath = decodeURIComponent(rawPath);
+    if (PROXY[urlPath]) return proxy(req, res, PROXY[urlPath], q.length ? `?${q.join('?')}` : '');
     if (urlPath === '/health') {
       return sendJson(res, 200, { service: SERVICE_NAME, status: 'ok' });
     }
