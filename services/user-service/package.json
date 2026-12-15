@@ -1,0 +1,14 @@
+{
+  "name": "user-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Verwaltet die Benutzer des Caffeine Trackers.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

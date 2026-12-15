@@ -1,0 +1,61 @@
+# Startet alle Services lokal: docker compose up --build
+services:
+  user-service:
+    build:
+      context: .
+      args:
+        SERVICE: user-service
+        PORT: "3001"
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+
+  caffeine-service:
+    build:
+      context: .
+      args:
+        SERVICE: caffeine-service
+        PORT: "3002"
+    ports:
+      - "3002:3002"
+    restart: unless-stopped
+
+  calculation-service:
+    build:
+      context: .
+      args:
+        SERVICE: calculation-service
+        PORT: "3003"
+    ports:
+      - "3003:3003"
+    restart: unless-stopped
+
+  garmin-service:
+    build:
+      context: .
+      args:
+        SERVICE: garmin-service
+        PORT: "3004"
+    ports:
+      - "3004:3004"
+    restart: unless-stopped
+
+  sleep-analysis-service:
+    build:
+      context: .
+      args:
+        SERVICE: sleep-analysis-service
+        PORT: "3005"
+    ports:
+      - "3005:3005"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      args:
+        SERVICE: frontend
+        PORT: "8080"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

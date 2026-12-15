@@ -1,0 +1,18 @@
+{
+  "name": "caffeine-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Caffeine Tracker mit Garmin-Schlafanalyse – Microservices-Projekt (Modul 321)",
+  "scripts": {
+    "setup": "node scripts/setup/check-env.js",
+    "check": "node scripts/ci/check-services.js",
+    "test": "node --test \"services/*/test/*.test.js\"",
+    "start:all": "node scripts/setup/start-all.js",
+    "smoke": "node scripts/ci/smoke-test.js",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

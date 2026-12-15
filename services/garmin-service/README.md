@@ -1,0 +1,38 @@
+# garmin-service
+
+Bindet Garmin Connect an und importiert Schlafdaten.
+
+**Status:** Platzhalter (Meilenstein 1) – noch keine Business-Logik.
+
+## Geplante Aufgaben
+
+- Anbindung an Garmin Connect
+- Schlafdaten importieren
+
+**Hinweis:** Zugangsdaten und API-Schlüssel gehören nie ins Repository, sondern in Umgebungsvariablen (siehe `.gitignore`).
+
+## Endpunkte
+
+| Methode | Pfad      | Beschreibung                                  |
+|---------|-----------|-----------------------------------------------|
+| GET     | `/health` | Liefert `{"service":"garmin-service","status":"ok"}` |
+
+## Starten
+
+```bash
+# im Verzeichnis dieses Services
+npm start            # Standardport 3004, änderbar mit PORT=...
+npm test             # Health-Endpoint-Test
+```
+
+Test: `curl http://localhost:3004/health`
+
+## Struktur
+
+```text
+garmin-service/
+├── src/server.js        # HTTP-Server mit Health-Endpoint
+├── test/health.test.js  # Test mit dem eingebauten Node-Test-Runner
+├── package.json
+└── README.md
+```

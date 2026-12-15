@@ -1,0 +1,8 @@
+[
+  { "name": "user-service", "port": 3001 },
+  { "name": "caffeine-service", "port": 3002 },
+  { "name": "calculation-service", "port": 3003 },
+  { "name": "garmin-service", "port": 3004 },
+  { "name": "sleep-analysis-service", "port": 3005 },
+  { "name": "frontend", "port": 8080 }
+]

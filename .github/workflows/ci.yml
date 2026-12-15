@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Struktur-Check und Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Service-Struktur prüfen
+        run: npm run check
+      - name: Tests ausführen
+        run: npm test
+
+  docker:
+    name: Docker Build und Smoke-Test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compose-Datei validieren
+        run: docker compose config --quiet
+      - name: Services bauen und starten
+        run: docker compose up --build -d
+      - name: Health-Endpoints prüfen
+        run: npm run smoke
+      - name: Container-Logs ausgeben (bei Fehler)
+        if: failure()
+        run: docker compose logs
+      - name: Aufräumen
+        if: always()
+        run: docker compose down
