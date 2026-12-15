@@ -55,3 +55,19 @@ test('Alle importierten JS-Module existieren', () => {
     }
   }
 });
+
+test('Profil: Tagesziel, BMI, Initialen und Validierung', async () => {
+  const { recommendTarget, bmi, bmiLabel, initials, validateProfile } = await import('../public/js/profile.js');
+  assert.equal(recommendTarget({ age: 30, weightKg: 70 }), 400);
+  assert.equal(recommendTarget({ age: 15, weightKg: 50 }), 150);
+  assert.equal(recommendTarget({ age: 12, weightKg: 20 }), 50, 'Untergrenze');
+  assert.equal(bmi({ heightCm: 180, weightKg: 81 }), 25);
+  assert.equal(bmiLabel(22), 'Normalgewicht');
+  assert.equal(bmi({ heightCm: '', weightKg: 70 }), null);
+  assert.equal(initials('anna maria meier'), 'AM');
+  assert.equal(initials(''), '?');
+  assert.equal(validateProfile({ name: 'A', age: 30, heightCm: 180, weightKg: 70 }), '');
+  assert.match(validateProfile({ name: '', age: 30, heightCm: 180, weightKg: 70 }), /Name/);
+  assert.match(validateProfile({ name: 'A', age: 5, heightCm: 180, weightKg: 70 }), /Alter/);
+  assert.match(validateProfile({ name: 'A', age: 30, heightCm: NaN, weightKg: 70 }), /Grösse/);
+});

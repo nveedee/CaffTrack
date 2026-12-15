@@ -1,8 +1,11 @@
 import { esc } from '../util.js';
 import { garminHint } from './dashboard.js';
+import { bmi, bmiLabel, initials, recommendTarget } from '../profile.js';
 
 export function settingsView({ settings, garmin }, ctx) {
   const s = settings;
+  const b = bmi(s);
+  const rec = recommendTarget(s);
   const radio = (key, value, label) =>
     `<label><input type="radio" name="${key}" data-key="${key}" value="${value}" ${s[key] === value ? 'checked' : ''}><span>${label}</span></label>`;
   const toggle = (key, title, sub) => `
@@ -14,9 +17,18 @@ export function settingsView({ settings, garmin }, ctx) {
 
     <section class="card form" aria-labelledby="s-profile">
       <h2 id="s-profile">Benutzerprofil</h2>
-      <div class="grid2">
-        <label class="field"><span>Name</span><input data-key="name" maxlength="30" autocomplete="given-name" value="${esc(s.name)}"></label>
-        <label class="field"><span>Körpergewicht (kg)</span><input data-key="weightKg" type="number" inputmode="decimal" min="20" max="300" value="${esc(s.weightKg)}"></label>
+      <div class="profile-preview">
+        <span class="avatar" aria-hidden="true">${esc(initials(s.name))}</span>
+        <div>
+          <p class="row-title">${s.name ? esc(s.name) : 'Kein Name'}</p>
+          <p class="sub">${[s.age ? `${esc(s.age)} Jahre` : '', s.heightCm ? `${esc(s.heightCm)} cm` : '', s.weightKg ? `${esc(s.weightKg)} kg` : '', b ? `BMI ${String(b).replace('.', ',')} (${bmiLabel(b)})` : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben'}</p>
+        </div>
+      </div>
+      <label class="field"><span>Name</span><input data-key="name" maxlength="30" autocomplete="given-name" value="${esc(s.name)}"></label>
+      <div class="grid3">
+        <label class="field"><span>Alter</span><input data-key="age" type="number" inputmode="numeric" min="10" max="110" value="${esc(s.age)}"></label>
+        <label class="field"><span>Grösse (cm)</span><input data-key="heightCm" type="number" inputmode="numeric" min="100" max="230" value="${esc(s.heightCm)}"></label>
+        <label class="field"><span>Gewicht (kg)</span><input data-key="weightKg" type="number" inputmode="decimal" min="25" max="300" step="0.1" value="${esc(s.weightKg)}"></label>
       </div>
     </section>
 
@@ -24,7 +36,8 @@ export function settingsView({ settings, garmin }, ctx) {
       <h2 id="s-caf">Koffein</h2>
       <label class="field"><span>Tagesziel: <b id="target-out">${s.targetMg} mg</b></span>
         <input data-key="targetMg" type="range" min="100" max="600" step="25" value="${s.targetMg}"></label>
-      <p class="sub">Gesunde Erwachsene gelten bis etwa 400 mg pro Tag als unbedenklich.</p>
+      <p class="sub">Richtwert für dein Profil: ${rec} mg. Gesunde Erwachsene gelten bis etwa 400 mg pro Tag als unbedenklich, bei Schwangerschaft gelten etwa 200 mg.</p>
+      ${s.targetMg !== rec ? `<button class="btn secondary" type="button" id="use-rec">Richtwert übernehmen (${rec} mg)</button>` : ''}
       <div class="grid2">
         <label class="field"><span>Halbwertszeit</span>
           <select data-key="halfLifeH">${[3, 4, 5, 6, 7].map((h) => `<option value="${h}" ${s.halfLifeH === h ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
@@ -78,7 +91,7 @@ export function settingsView({ settings, garmin }, ctx) {
           const key = el.dataset.key;
           let value = el.value;
           if (el.type === 'checkbox') value = el.checked;
-          else if (key === 'weightKg') value = value === '' ? '' : Number(value);
+          else if (['weightKg', 'age', 'heightCm'].includes(key)) value = value === '' ? '' : Number(value);
           else if (['targetMg', 'halfLifeH'].includes(key)) value = Number(value);
           else if (key === 'bedtime' && !value) return;
           else if (key === 'name') value = value.trim();
@@ -90,6 +103,11 @@ export function settingsView({ settings, garmin }, ctx) {
       const range = root.querySelector('[data-key=targetMg]');
       range.addEventListener('input', () => { root.querySelector('#target-out').textContent = `${range.value} mg`; });
 
+      root.querySelector('#use-rec')?.addEventListener('click', async () => {
+        await ctx.api.saveSettings({ targetMg: rec });
+        ctx.toast('Tagesziel angepasst');
+        ctx.refresh();
+      });
       root.querySelector('#install')?.addEventListener('click', () => {
         ctx.install.event.prompt();
         ctx.install.event = null;

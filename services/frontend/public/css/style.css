@@ -184,6 +184,18 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .switch-row input:checked { background: var(--brand); }
 .switch-row input:checked::after { transform: translateX(18px); }
 
+/* Profil und Willkommen */
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 420px) { .grid3 { grid-template-columns: 1fr 1fr; } .grid3 .field:first-child { grid-column: 1 / -1; } }
+.profile-preview { display: flex; align-items: center; gap: 14px; }
+.profile-preview:empty { display: none; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--brand); color: var(--on-brand); font-weight: 600; letter-spacing: .02em; }
+.welcome { display: flex; flex-direction: column; gap: 14px; }
+.text-btn { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 8px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.app.bare { display: block; }
+.app.bare .sidebar, .app.bare .tabbar { display: none; }
+.app.bare #view { max-width: 520px; margin: 0 auto; padding-top: 12vh; }
+
 /* Schlaf */
 .sleep-top { display: flex; gap: 40px; flex-wrap: wrap; }
 .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0; padding: 14px 0; border-block: 1px solid var(--line); }

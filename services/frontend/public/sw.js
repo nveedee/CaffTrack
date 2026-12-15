@@ -2,12 +2,12 @@
 
 // Minimaler Service Worker: legt die App-Shell in den Cache, damit die App
 // installierbar ist und die Oberfläche auch offline startet.
-const CACHE = 'caffeine-tracker-v2';
+const CACHE = 'caffeine-tracker-v3';
 const SHELL = [
   '/', '/index.html', '/css/style.css', '/manifest.webmanifest', '/icons/icon-192.png',
   '/js/main.js', '/js/api.js', '/js/demo-data.js', '/js/caffeine.js', '/js/charts.js',
-  '/js/presets.js', '/js/util.js',
-  '/js/views/dashboard.js', '/js/views/add.js', '/js/views/sleep.js', '/js/views/history.js', '/js/views/settings.js',
+  '/js/presets.js', '/js/util.js', '/js/profile.js',
+  '/js/views/dashboard.js', '/js/views/add.js', '/js/views/sleep.js', '/js/views/history.js', '/js/views/settings.js', '/js/views/welcome.js',
 ];
 
 self.addEventListener('install', (event) => {

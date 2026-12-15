@@ -13,7 +13,10 @@ import { dayKey } from './util.js';
 const KEYS = { drinks: 'ct.drinks', sleep: 'ct.sleep', settings: 'ct.settings', meta: 'ct.meta' };
 
 export const DEFAULT_SETTINGS = {
+  onboarded: false,
   name: '',
+  age: '',
+  heightCm: '',
   weightKg: '',
   targetMg: 400,
   halfLifeH: 5,

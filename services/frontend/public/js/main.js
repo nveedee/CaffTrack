@@ -5,6 +5,7 @@ import { addView } from './views/add.js';
 import { sleepView } from './views/sleep.js';
 import { historyView } from './views/history.js';
 import { settingsView } from './views/settings.js';
+import { welcomeView } from './views/welcome.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ROUTES = [
@@ -15,6 +16,7 @@ const ROUTES = [
   { path: '/settings', label: 'Einstellungen', short: 'Profil', view: settingsView, icon: icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>') },
 ];
 
+const WELCOME = { path: '/welcome', label: 'Willkommen', view: welcomeView };
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
 let toastTimer;
@@ -51,12 +53,17 @@ function renderNav(active) {
 async function render() {
   const id = ++renderId;
   const path = location.hash.slice(1) || '/';
-  const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
   const [drinks, sleep, settings, garmin] = await Promise.all([api.listDrinks(), api.listSleep(), api.getSettings(), api.getGarminStatus()]);
   if (id !== renderId) return; // eine neuere Anfrage hat übernommen
 
+  // Beim ersten Start zuerst das Profil einrichten.
+  if (!settings.onboarded && path !== '/welcome') { location.replace('#/welcome'); return; }
+  if (settings.onboarded && path === '/welcome') { location.replace('#/'); return; }
+  const route = path === '/welcome' ? WELCOME : ROUTES.find((r) => r.path === path) || ROUTES[0];
+  document.querySelector('.app').classList.toggle('bare', route === WELCOME);
+
   applyTheme(settings);
-  renderNav(route.path);
+  if (route !== WELCOME) renderNav(route.path);
   document.title = `${route.label} · Caffeine Tracker`;
 
   const scroll = window.scrollY;
