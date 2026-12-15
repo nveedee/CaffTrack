@@ -6,6 +6,7 @@ import { sleepView } from './views/sleep.js';
 import { historyView } from './views/history.js';
 import { settingsView } from './views/settings.js';
 import { welcomeView } from './views/welcome.js';
+import { analyze, effectiveHalfLife } from './insights.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ROUTES = [
@@ -68,7 +69,11 @@ async function render() {
 
   const scroll = window.scrollY;
   disposeCharts();
-  const { html, mount } = route.view({ drinks, sleep, settings, garmin }, ctx);
+  // Halbwertszeit: manuell, aus dem eigenen Schlaf berechnet oder Grundwert aus dem Profil.
+  const insights = analyze({ drinks, sleep, settings });
+  const hl = effectiveHalfLife(settings, insights);
+  const eff = { ...settings, halfLifeManual: settings.halfLifeH, halfLifeH: hl.h, halfLifeSource: hl.source };
+  const { html, mount } = route.view({ drinks, sleep, settings: eff, garmin, insights }, ctx);
   view.innerHTML = html;
   const changed = lastPath !== route.path;
   view.classList.toggle('enter', changed);

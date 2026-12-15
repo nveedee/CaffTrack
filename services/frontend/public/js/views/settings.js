@@ -1,8 +1,22 @@
 import { esc } from '../util.js';
 import { garminHint } from './dashboard.js';
 import { bmi, bmiLabel, initials, recommendTarget } from '../profile.js';
+import { healthFacts } from './health-card.js';
 
-export function settingsView({ settings, garmin }, ctx) {
+const SOURCES = {
+  manual: 'von dir festgelegt',
+  personal: 'aus deinem Schlaf berechnet',
+  profile: 'Grundwert für dein Profil (Rauchen bzw. Schwangerschaft)',
+  default: 'Grundwert für gesunde Erwachsene (3 bis 7 Stunden möglich)',
+};
+const halfLifeNote = (s, insights) => `Aktuell verwendet: ${String(s.halfLifeH).replace('.', ',')} Stunden, ${SOURCES[s.halfLifeSource]}.${
+  s.halfLifeSource !== 'personal' && s.halfLifeMode !== 'manual' ? ` Sobald ${insights.needed} Nächte mit eigenen Getränkeeinträgen vorliegen, passt die App den Wert an deinen Schlaf an (bisher ${insights.nights}).` : ''}`;
+
+const healthBlock = (s) => (s.age && s.heightCm && s.weightKg
+  ? healthFacts(s)
+  : '<p class="sub">Trage Alter, Grösse und Gewicht ein, dann berechnet die App deine Richtwerte.</p>');
+
+export function settingsView({ settings, garmin, insights }, ctx) {
   const s = settings;
   const b = bmi(s);
   const rec = recommendTarget(s);
@@ -30,17 +44,25 @@ export function settingsView({ settings, garmin }, ctx) {
         <label class="field"><span>Grösse (cm)</span><input data-key="heightCm" type="number" inputmode="numeric" min="100" max="230" value="${esc(s.heightCm)}"></label>
         <label class="field"><span>Gewicht (kg)</span><input data-key="weightKg" type="number" inputmode="decimal" min="25" max="300" step="0.1" value="${esc(s.weightKg)}"></label>
       </div>
+      ${toggle('pregnant', 'Schwanger oder stillend', 'Optional. Dann gilt ein niedrigeres Koffeinlimit.')}
+      ${toggle('smoker', 'Rauchen', 'Optional. Verkürzt die Koffein-Halbwertszeit auf etwa 3 bis 4 Stunden.')}
+    </section>
+
+    <section class="card form" aria-labelledby="s-health">
+      <h2 id="s-health">Dein Gesundheitsprofil</h2>
+      <div id="health">${healthBlock(s)}</div>
     </section>
 
     <section class="card form" aria-labelledby="s-caf">
       <h2 id="s-caf">Koffein</h2>
       <label class="field"><span>Tagesziel: <b id="target-out">${s.targetMg} mg</b></span>
         <input data-key="targetMg" type="range" min="100" max="600" step="25" value="${s.targetMg}"></label>
+      <p class="sub" id="hl-note">${halfLifeNote(s, insights)}</p>
       <p class="sub">Richtwert für dein Profil: ${rec} mg. Gesunde Erwachsene gelten bis etwa 400 mg pro Tag als unbedenklich, bei Schwangerschaft gelten etwa 200 mg.</p>
       ${s.targetMg !== rec ? `<button class="btn secondary" type="button" id="use-rec">Richtwert übernehmen (${rec} mg)</button>` : ''}
       <div class="grid2">
         <label class="field"><span>Halbwertszeit</span>
-          <select data-key="halfLifeH">${[3, 4, 5, 6, 7].map((h) => `<option value="${h}" ${s.halfLifeH === h ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
+          <select data-key="halfLifeSel"><option value="auto" ${s.halfLifeMode !== 'manual' ? 'selected' : ''}>Automatisch (empfohlen)</option>${[3, 4, 5, 6, 7, 8, 9, 10].map((h) => `<option value="${h}" ${s.halfLifeMode === 'manual' && s.halfLifeManual === h ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
         <label class="field"><span>Übliche Schlafenszeit</span><input data-key="bedtime" type="time" value="${esc(s.bedtime)}"></label>
       </div>
     </section>
@@ -92,11 +114,16 @@ export function settingsView({ settings, garmin }, ctx) {
           let value = el.value;
           if (el.type === 'checkbox') value = el.checked;
           else if (['weightKg', 'age', 'heightCm'].includes(key)) value = value === '' ? '' : Number(value);
-          else if (['targetMg', 'halfLifeH'].includes(key)) value = Number(value);
+          else if (key === 'targetMg') value = Number(value);
           else if (key === 'bedtime' && !value) return;
           else if (key === 'name') value = value.trim();
-          const next = await ctx.api.saveSettings({ [key]: value });
+          const patch = key === 'halfLifeSel'
+            ? (value === 'auto' ? { halfLifeMode: 'auto' } : { halfLifeMode: 'manual', halfLifeH: Number(value) })
+            : { [key]: value };
+          const next = await ctx.api.saveSettings(patch);
+          if (key === 'halfLifeSel') ctx.refresh();
           if (key === 'theme') ctx.applyTheme(next);
+          if (['age', 'heightCm', 'weightKg', 'pregnant', 'bedtime'].includes(key)) root.querySelector('#health').innerHTML = healthBlock(next);
           ctx.toast('Gespeichert');
         });
       });

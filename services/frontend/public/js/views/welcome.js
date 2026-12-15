@@ -1,4 +1,5 @@
-import { bmi, bmiLabel, initials, recommendTarget, validateProfile } from '../profile.js';
+import { healthProfile, initials, recommendTarget, validateProfile } from '../profile.js';
+import { healthFacts } from './health-card.js';
 import { esc } from '../util.js';
 
 export function welcomeView({ settings }, ctx) {
@@ -16,7 +17,11 @@ export function welcomeView({ settings }, ctx) {
           <label class="field"><span>Grösse (cm)</span><input name="heightCm" type="number" inputmode="numeric" min="100" max="230" value="${v(settings.heightCm)}" required></label>
           <label class="field"><span>Gewicht (kg)</span><input name="weightKg" type="number" inputmode="decimal" min="25" max="300" step="0.1" value="${v(settings.weightKg)}" required></label>
         </div>
-        <div id="preview" class="profile-preview" aria-live="polite"></div>
+        <label class="switch-row"><span><b>Schwanger oder stillend</b><small>Optional. Dann gilt ein niedrigeres Koffeinlimit.</small></span>
+          <input type="checkbox" role="switch" name="pregnant" ${settings.pregnant ? 'checked' : ''}></label>
+        <label class="switch-row"><span><b>Rauchen</b><small>Optional. Rauchen verkürzt die Koffein-Halbwertszeit auf etwa 3 bis 4 Stunden.</small></span>
+          <input type="checkbox" role="switch" name="smoker" ${settings.smoker ? 'checked' : ''}></label>
+        <div id="preview" aria-live="polite"></div>
         <p id="error" class="error" role="alert" hidden></p>
         <button class="btn" type="submit">Profil erstellen</button>
         <button class="text-btn" type="button" id="skip">Später ausfüllen</button>
@@ -34,6 +39,9 @@ export function welcomeView({ settings }, ctx) {
         age: f.age.value === '' ? NaN : Number(f.age.value),
         heightCm: f.heightCm.value === '' ? NaN : Number(f.heightCm.value),
         weightKg: f.weightKg.value === '' ? NaN : Number(f.weightKg.value),
+        pregnant: f.pregnant.checked,
+        smoker: f.smoker.checked,
+        bedtime: settings.bedtime,
       });
 
       function preview() {
@@ -41,14 +49,16 @@ export function welcomeView({ settings }, ctx) {
         const ok = p.name && p.age > 0 && p.heightCm > 0 && p.weightKg > 0;
         const el = root.querySelector('#preview');
         if (!ok) { el.innerHTML = ''; return; }
-        const b = bmi(p);
+        const h = healthProfile(p);
         el.innerHTML = `
-          <span class="avatar" aria-hidden="true">${esc(initials(p.name))}</span>
-          <div>
-            <p class="row-title">${esc(p.name)}</p>
-            <p class="sub">${p.age} Jahre · ${p.heightCm} cm · ${p.weightKg} kg · BMI ${String(b).replace('.', ',')} (${bmiLabel(b)})</p>
-            <p class="sub">Empfohlenes Tagesziel: <b>${recommendTarget(p)} mg</b> Koffein</p>
-          </div>`;
+          <div class="profile-preview">
+            <span class="avatar" aria-hidden="true">${esc(initials(p.name))}</span>
+            <div>
+              <p class="row-title">${esc(p.name)}</p>
+              <p class="sub">${p.age} Jahre · ${p.heightCm} cm · ${p.weightKg} kg · BMI ${String(h.bmi).replace('.', ',')} (${h.bmiLabel})</p>
+            </div>
+          </div>
+          ${healthFacts(p)}`;
       }
       form.addEventListener('input', preview);
 
@@ -59,7 +69,8 @@ export function welcomeView({ settings }, ctx) {
         error.hidden = !problem;
         error.textContent = problem;
         if (problem) return;
-        await ctx.api.saveSettings({ ...p, targetMg: recommendTarget(p), onboarded: true });
+        const { bedtime, ...profile } = p;
+        await ctx.api.saveSettings({ ...profile, targetMg: recommendTarget(p), onboarded: true });
         ctx.toast('Profil erstellt');
         ctx.navigate('/');
       });

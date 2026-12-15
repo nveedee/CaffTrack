@@ -1,4 +1,5 @@
-import { bedtimeAt, levelAt, nextBedtime } from '../caffeine.js';
+import { levelAt, nextBedtime, drinksOnDay, sumMg } from '../caffeine.js';
+import { recommendSingleDose } from '../profile.js';
 import { DRINK_TYPES, typeById } from '../presets.js';
 import { esc, fmtTime, toLocalInput } from '../util.js';
 
@@ -58,10 +59,16 @@ export function addView({ drinks, settings }, ctx) {
         const bed = nextBedtime(time, settings.bedtime);
         const bedLevel = levelAt(all, bed, settings.halfLifeH);
         const warn = bedLevel >= 50;
+        const notes = [];
+        const single = recommendSingleDose(settings);
+        if (mg > single) notes.push(`Mehr als ${single} mg auf einmal übersteigen den Richtwert für eine Einzeldosis.`);
+        if (sumMg(drinksOnDay(drinks, time)) + mg > settings.targetMg) notes.push(`Damit liegst du über deinem Tagesziel von ${settings.targetMg} mg.`);
+        if (bed - time < 6 * 3600000) notes.push('Weniger als 6 Stunden bis zur Schlafenszeit: Das kann den Schlaf verkürzen.');
         root.querySelector('#preview').innerHTML = `
           <div><p class="label">Spitze nach 30 Minuten</p><p class="value">${Math.round(peak)}<small>mg</small></p></div>
           <div><p class="label">Zur Schlafenszeit (${fmtTime(bed)})</p><p class="value ${warn ? 'warn' : ''}">${Math.round(bedLevel)}<small>mg</small></p></div>
-          ${warn ? '<p class="sub full">Über 50 mg beim Einschlafen können den Schlaf stören.</p>' : ''}`;
+          ${warn ? '<p class="sub full">Über 50 mg beim Einschlafen können den Schlaf stören.</p>' : ''}
+          ${notes.map((n) => `<p class="sub full warn-text">${n}</p>`).join('')}`;
       }
 
       form.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', () => {

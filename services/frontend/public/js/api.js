@@ -18,7 +18,10 @@ export const DEFAULT_SETTINGS = {
   age: '',
   heightCm: '',
   weightKg: '',
+  pregnant: false,
+  smoker: false,
   targetMg: 400,
+  halfLifeMode: 'auto', // auto = aus Profil und eigenem Schlaf berechnet, manual = fester Wert
   halfLifeH: 5,
   bedtime: '22:30',
   theme: 'auto',

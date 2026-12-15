@@ -1,4 +1,5 @@
 import { drinksOnDay, levelAt, levelLabel, nextBedtime, bedtimeAt, sumMg, timeBelow } from '../caffeine.js';
+import { lastCoffeeAdvice } from '../insights.js';
 import { caffeineChart } from '../charts.js';
 import { esc, fmtDateLong, fmtDuration, fmtTime, fmtWhen, startOfDay } from '../util.js';
 
@@ -24,7 +25,7 @@ export function garminHint(g) {
   return 'Noch nicht eingerichtet: INTERVALS_ATHLETE_ID und INTERVALS_API_KEY in .env eintragen. Bis dahin Demo-Daten.';
 }
 
-export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
+export function dashboardView({ drinks, sleep, settings, garmin, insights }, ctx) {
   const now = new Date();
   const h = settings.halfLifeH;
   const today = drinksOnDay(drinks, now);
@@ -36,6 +37,13 @@ export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
   const recent = [...drinks].filter((d) => d.time <= now.getTime() + 3600000).sort((a, b) => b.time - a.time).slice(0, 5);
   const last = sleep[sleep.length - 1];
   const name = settings.name.trim();
+  const advice = lastCoffeeAdvice(settings, insights);
+  const bedToday = bedtimeAt(now.getTime(), settings.bedtime);
+  const noMore = now.getTime() > bedToday - advice.hours * 3600000 && now.getTime() < bedToday;
+  const left = Math.max(0, settings.targetMg - total);
+  const learn = insights.status === 'ready' ? `Persönlich berechnet aus ${insights.nights} Nächten.`
+    : insights.status === 'learning' ? `Allgemeiner Richtwert. Die App lernt aus deinem Schlaf: ${insights.nights} von ${insights.needed} Nächten.`
+    : 'Allgemeiner Richtwert.';
 
   const html = `
     <header class="page-head">
@@ -99,6 +107,13 @@ export function dashboardView({ drinks, sleep, settings, garmin }, ctx) {
       </section>
 
       <div class="stack">
+        <section class="card" aria-labelledby="advice-h">
+          <div class="card-head"><h2 id="advice-h">Empfehlung</h2></div>
+          <p class="value">${noMore ? 'Heute kein Koffein mehr' : `Letzter Kaffee bis ${advice.time} Uhr`}</p>
+          <p class="sub">${noMore ? `Bis zur Schlafenszeit (${settings.bedtime}) bleiben weniger als ${String(advice.hours).replace('.', ',')} Stunden.` : left > 0 ? `Heute sind noch bis zu ${left} mg im Rahmen deines Tagesziels.` : 'Dein Tagesziel ist für heute erreicht.'}</p>
+          <p class="sub">${learn}</p>
+        </section>
+
         <section class="card" aria-labelledby="sleep-h">
           <div class="card-head">
             <h2 id="sleep-h">Letzte Nacht</h2>
