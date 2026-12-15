@@ -1,0 +1,57 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const PUBLIC = path.join(__dirname, '..', 'public');
+
+test('Koffeinmodell: Aufnahme, Halbwertszeit und Summe', async () => {
+  const { levelAt, timeBelow } = await import('../public/js/caffeine.js');
+  const t0 = Date.UTC(2026, 0, 1, 8);
+  const drinks = [{ time: t0, mg: 100 }];
+  assert.equal(levelAt(drinks, t0 - 1), 0, 'vor der Einnahme');
+  const afterHalfLife = levelAt(drinks, t0 + 5 * 3600000, 5);
+  assert.ok(Math.abs(afterHalfLife - 50) < 0.5, `nach einer Halbwertszeit ca. 50 mg, war ${afterHalfLife}`);
+  const below = timeBelow(drinks, t0 + 3600000, 25, 5);
+  assert.ok(below > t0 + 9 * 3600000 && below < t0 + 11 * 3600000);
+  assert.equal(timeBelow(drinks, t0 + 20 * 3600000, 25, 5), null);
+});
+
+test('Demo-Daten sind stabil und plausibel', async () => {
+  const { createDemoDrinks, createDemoSleep } = await import('../public/js/demo-data.js');
+  const now = new Date(2026, 11, 15, 15, 0);
+  const drinks = createDemoDrinks(now);
+  assert.ok(drinks.length > 15);
+  assert.ok(drinks.every((d) => d.demo && d.time <= now.getTime() && d.mg > 0));
+  assert.deepEqual(createDemoDrinks(now), drinks, 'gleiche Eingabe, gleiche Daten');
+  const sleep = createDemoSleep(drinks, now);
+  assert.ok(sleep.length >= 10);
+  for (const s of sleep) {
+    const p = s.phases;
+    assert.equal(p.deep + p.rem + p.light, s.asleepMin);
+    assert.ok(s.score >= 40 && s.score <= 98);
+    assert.ok(s.wake > s.bed && s.wake <= now.getTime());
+  }
+});
+
+test('Service Worker listet nur vorhandene Dateien', () => {
+  const sw = fs.readFileSync(path.join(PUBLIC, 'sw.js'), 'utf8');
+  const shell = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
+  for (const p of shell) {
+    const file = p === '/' ? 'index.html' : p.slice(1);
+    assert.ok(fs.existsSync(path.join(PUBLIC, file)), `${p} fehlt`);
+  }
+});
+
+test('Alle importierten JS-Module existieren', () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const file of walk(path.join(PUBLIC, 'js'))) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const [, spec] of src.matchAll(/from '(\.[^']+)'/g)) {
+      assert.ok(fs.existsSync(path.resolve(path.dirname(file), spec)), `${path.basename(file)} importiert ${spec}`);
+    }
+  }
+});

@@ -4,22 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Caffeine Tracker</title>
-  <meta name="theme-color" content="#2b1d14">
+  <meta name="description" content="Koffein-Tracker mit Schlafanalyse">
+  <meta name="theme-color" content="#f4f5f2">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Caffeine">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <script>
+    // Farbschema vor dem ersten Zeichnen setzen, damit es nicht aufblitzt.
+    try {
+      const t = JSON.parse(localStorage.getItem('ct.settings') || '{}').theme;
+      if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    } catch (e) { /* ignorieren */ }
+  </script>
 </head>
 <body>
-  <main>
-    <h1>Caffeine Tracker</h1>
-    <p>Platzhalter-Frontend (Meilenstein 1). Hier entsteht die App.</p>
-    <button id="install" hidden>Zum Startbildschirm hinzufügen</button>
-    <p id="ios-hint" hidden>iPhone: Teilen-Symbol, dann «Zum Home-Bildschirm».</p>
-  </main>
-  <script src="/app.js"></script>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#/"><span class="mark"></span>Caffeine Tracker</a>
+      <nav id="nav-side" aria-label="Hauptnavigation"></nav>
+      <p class="side-note">Demo-Version<br>Daten nur in diesem Browser</p>
+    </aside>
+    <main id="view" tabindex="-1"></main>
+    <nav id="nav-tabs" class="tabbar" aria-label="Hauptnavigation"></nav>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:2rem">Der Caffeine Tracker braucht JavaScript.</p></noscript>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

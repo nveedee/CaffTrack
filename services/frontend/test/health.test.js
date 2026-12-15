@@ -25,7 +25,7 @@ test('PWA-Dateien werden ausgeliefert', async () => {
   const server = await start();
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    for (const p of ['/', '/manifest.webmanifest', '/sw.js', '/icons/icon-192.png', '/icons/icon-512.png']) {
+    for (const p of ['/', '/manifest.webmanifest', '/sw.js', '/css/style.css', '/js/main.js', '/icons/icon-192.png', '/icons/icon-512.png']) {
       assert.equal((await fetch(base + p)).status, 200, p);
     }
     const manifest = await (await fetch(`${base}/manifest.webmanifest`)).json();

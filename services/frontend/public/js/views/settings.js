@@ -1,0 +1,117 @@
+import { esc } from '../util.js';
+
+export function settingsView({ settings, garmin }, ctx) {
+  const s = settings;
+  const radio = (key, value, label) =>
+    `<label><input type="radio" name="${key}" data-key="${key}" value="${value}" ${s[key] === value ? 'checked' : ''}><span>${label}</span></label>`;
+  const toggle = (key, title, sub) => `
+    <label class="switch-row"><span><b>${title}</b><small>${sub}</small></span>
+      <input type="checkbox" role="switch" data-key="${key}" ${s[key] ? 'checked' : ''}></label>`;
+
+  const html = `
+    <header class="page-head"><div><p class="eyebrow">Einstellungen</p><h1>Dein Profil</h1></div></header>
+
+    <section class="card form" aria-labelledby="s-profile">
+      <h2 id="s-profile">Benutzerprofil</h2>
+      <div class="grid2">
+        <label class="field"><span>Name</span><input data-key="name" maxlength="30" autocomplete="given-name" value="${esc(s.name)}"></label>
+        <label class="field"><span>Körpergewicht (kg)</span><input data-key="weightKg" type="number" inputmode="decimal" min="20" max="300" value="${esc(s.weightKg)}"></label>
+      </div>
+    </section>
+
+    <section class="card form" aria-labelledby="s-caf">
+      <h2 id="s-caf">Koffein</h2>
+      <label class="field"><span>Tagesziel: <b id="target-out">${s.targetMg} mg</b></span>
+        <input data-key="targetMg" type="range" min="100" max="600" step="25" value="${s.targetMg}"></label>
+      <p class="sub">Gesunde Erwachsene gelten bis etwa 400 mg pro Tag als unbedenklich.</p>
+      <div class="grid2">
+        <label class="field"><span>Halbwertszeit</span>
+          <select data-key="halfLifeH">${[3, 4, 5, 6, 7].map((h) => `<option value="${h}" ${s.halfLifeH === h ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
+        <label class="field"><span>Übliche Schlafenszeit</span><input data-key="bedtime" type="time" value="${esc(s.bedtime)}"></label>
+      </div>
+    </section>
+
+    <section class="card form" aria-labelledby="s-look">
+      <h2 id="s-look">Darstellung</h2>
+      <div class="segmented wide" role="radiogroup" aria-label="Farbschema">
+        ${radio('theme', 'auto', 'Automatisch')}${radio('theme', 'light', 'Hell')}${radio('theme', 'dark', 'Dunkel')}
+      </div>
+    </section>
+
+    <section class="card form" aria-labelledby="s-notify">
+      <h2 id="s-notify">Benachrichtigungen</h2>
+      ${toggle('notifyLimit', 'Tagesziel erreicht', 'Hinweis, sobald das Koffein-Tagesziel überschritten wird')}
+      ${toggle('notifyBedtime', 'Vor dem Schlafen', 'Hinweis, wenn der Spiegel zur Schlafenszeit noch hoch ist')}
+      <p class="sub">Die Auswahl wird gespeichert. Mitteilungen werden mit dem Backend aktiviert.</p>
+    </section>
+
+    <section class="card form" aria-labelledby="s-garmin">
+      <h2 id="s-garmin">Garmin Connect</h2>
+      <p class="status"><span class="dot ${garmin.connected ? 'on' : ''}"></span>${garmin.connected ? 'Verbunden' : 'Nicht verbunden'}</p>
+      <p class="sub">Die Anbindung ist noch nicht verfügbar und folgt mit dem garmin-service. Bis dahin zeigt die App Demo-Schlafdaten.</p>
+      <button class="btn secondary" type="button" disabled>Mit Garmin Connect verbinden</button>
+    </section>
+
+    <section class="card form" aria-labelledby="s-app">
+      <h2 id="s-app">App</h2>
+      ${ctx.install.event
+        ? `<p class="sub">Installiere den Caffeine Tracker auf diesem Gerät.</p><button class="btn secondary" id="install" type="button">App installieren</button>`
+        : `<p class="sub">Android (Chrome): Menü, «App installieren». iPhone (Safari): Teilen, «Zum Home-Bildschirm». Die Installation braucht HTTPS oder localhost.</p>`}
+    </section>
+
+    <section class="card form" aria-labelledby="s-data">
+      <h2 id="s-data">Daten</h2>
+      <p class="sub">Alle Daten liegen nur in diesem Browser. Demo-Daten sind als solche gekennzeichnet.</p>
+      <div class="btn-row">
+        <button class="btn secondary" id="reset" type="button">Demo-Daten neu erzeugen</button>
+        <button class="btn danger" id="clear" type="button">Alle Daten löschen</button>
+      </div>
+    </section>`;
+
+  return {
+    html,
+    mount(root) {
+      root.querySelectorAll('[data-key]').forEach((el) => {
+        el.addEventListener('change', async () => {
+          if (el.type === 'radio' && !el.checked) return;
+          const key = el.dataset.key;
+          let value = el.value;
+          if (el.type === 'checkbox') value = el.checked;
+          else if (key === 'weightKg') value = value === '' ? '' : Number(value);
+          else if (['targetMg', 'halfLifeH'].includes(key)) value = Number(value);
+          else if (key === 'bedtime' && !value) return;
+          else if (key === 'name') value = value.trim();
+          const next = await ctx.api.saveSettings({ [key]: value });
+          if (key === 'theme') ctx.applyTheme(next);
+          ctx.toast('Gespeichert');
+        });
+      });
+      const range = root.querySelector('[data-key=targetMg]');
+      range.addEventListener('input', () => { root.querySelector('#target-out').textContent = `${range.value} mg`; });
+
+      root.querySelector('#install')?.addEventListener('click', () => {
+        ctx.install.event.prompt();
+        ctx.install.event = null;
+        ctx.refresh();
+      });
+      root.querySelector('#reset').addEventListener('click', async () => {
+        await ctx.api.resetDemo();
+        ctx.toast('Demo-Daten erneuert');
+      });
+      const clear = root.querySelector('#clear');
+      let armed = null;
+      clear.addEventListener('click', async () => {
+        if (!armed) {
+          clear.textContent = 'Wirklich alles löschen?';
+          armed = setTimeout(() => { armed = null; clear.textContent = 'Alle Daten löschen'; }, 4000);
+          return;
+        }
+        clearTimeout(armed);
+        armed = null;
+        await ctx.api.clearAll();
+        clear.textContent = 'Alle Daten löschen';
+        ctx.toast('Alle Daten gelöscht');
+      });
+    },
+  };
+}
